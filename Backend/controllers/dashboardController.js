@@ -19,7 +19,7 @@ const getDashboardStats = async (req, res) => {
       addedToday,
       addedThisWeek,
       byBank,
-      byTransactionType,
+      byMonth,
       docsAgg,
       distinctBanks,
       totalMasterRecords,
@@ -36,16 +36,20 @@ const getDashboardStats = async (req, res) => {
         { $sort: { count: -1 } },
       ]),
 
-      // Group by transaction type (normalize case so "LAP"/"lap" don't split)
+      // Records created per month. Months follow Indian time, so an entry made
+      // just after midnight on the 1st is not counted in the previous month.
       TSRInitiation.aggregate([
-        { $match: { transactionType: { $nin: ["", null] } } },
+        { $match: { createdAt: { $type: "date" } } },
         {
           $group: {
-            _id: { $toUpper: "$transactionType" },
+            _id: {
+              year: { $year: { date: "$createdAt", timezone: "Asia/Kolkata" } },
+              month: { $month: { date: "$createdAt", timezone: "Asia/Kolkata" } },
+            },
             count: { $sum: 1 },
           },
         },
-        { $sort: { count: -1 } },
+        { $sort: { "_id.year": 1, "_id.month": 1 } },
       ]),
 
       // Total uploaded documents across every record
@@ -76,7 +80,7 @@ const getDashboardStats = async (req, res) => {
         totalMasterRecords,
       },
       bankStats: byBank, // [{ _id: 'ICICI Bank', count: 4 }, ...]
-      transactionTypeStats: byTransactionType, // [{ _id: 'LAP', count: 5 }, ...]
+      monthlyStats: byMonth.map(({ _id, count }) => ({ ..._id, count })), // [{ year: 2026, month: 1, count: 20 }, ...]
       recentRecords,
     });
   } catch (err) {

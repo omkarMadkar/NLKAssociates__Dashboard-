@@ -10,7 +10,6 @@ import {
   PieChart,
   Pie,
   Cell,
-  Legend,
   CartesianGrid,
 } from "recharts";
 import {
@@ -58,8 +57,7 @@ export default function Dashboard() {
 
   if (!data) return <div style={{ padding: 40 }}>Loading...</div>;
 
-  const { stats, bankStats, transactionTypeStats, recentRecords } = data;
-  const COLORS = ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#94a3b8", "#cbd5e1"];
+  const { stats, bankStats, monthlyStats = [], recentRecords } = data;
 
   return (
     <div className="animate-in" style={{ display: "flex", flexDirection: "column", gap: 24 }}>
@@ -192,47 +190,7 @@ export default function Dashboard() {
           className="animate-in-delay"
           style={{ "--i": 6, background: "white", padding: 24, borderRadius: 12, border: "1px solid var(--border)" }}
         >
-          <h3 style={{ marginTop: 0, color: "var(--navy)", fontSize: 16 }}>TSR Records by Transaction Type</h3>
-          {transactionTypeStats.length === 0 ? (
-            <EmptyChartState message="No records with a transaction type set yet." />
-          ) : (
-            <div style={{ height: 250 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={transactionTypeStats}
-                    dataKey="count"
-                    nameKey="_id"
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={65}
-                    outerRadius={85}
-                    paddingAngle={3}
-                  >
-                    {transactionTypeStats.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} style={{ outline: "none" }} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{
-                      background: "rgba(255, 255, 255, 0.9)",
-                      backdropFilter: "blur(8px)",
-                      border: "1px solid #e2e8f0",
-                      borderRadius: 12,
-                      boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
-                    }}
-                  />
-                  <Legend
-                    verticalAlign="bottom"
-                    height={36}
-                    iconType="circle"
-                    iconSize={8}
-                    wrapperStyle={{ fontSize: 11, color: "#64748b", paddingTop: 10 }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          )}
+          <MonthlySummary monthlyStats={monthlyStats} />
         </div>
       </div>
 
@@ -315,6 +273,105 @@ const thStyle = {
   textTransform: "uppercase",
   letterSpacing: 0.8,
 };
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+// Black to grey, Jan to Dec
+const MONTH_COLORS = [
+  "#000000", "#111111", "#222222", "#333333", "#444444", "#555555",
+  "#666666", "#777777", "#888888", "#999999", "#aaaaaa", "#bbbbbb",
+];
+
+// Donut with one slice per month of the selected year.
+function MonthlySummary({ monthlyStats }) {
+  const [pickedYear, setPickedYear] = useState(null);
+
+  const years = [...new Set(monthlyStats.map((s) => s.year))].sort((a, b) => b - a);
+  const year = pickedYear ?? years[0];
+
+  const months = MONTHS.map((name, i) => ({
+    name,
+    fill: MONTH_COLORS[i],
+    count: monthlyStats.find((s) => s.year === year && s.month === i + 1)?.count || 0,
+  }));
+  const total = months.reduce((sum, m) => sum + m.count, 0);
+
+  return (
+    <>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <h3 style={{ margin: 0, color: "var(--navy)", fontSize: 16 }}>Month-wise TSR Summary</h3>
+        {years.length > 1 && (
+          <select
+            aria-label="Year"
+            value={year}
+            onChange={(e) => setPickedYear(Number(e.target.value))}
+            style={{ padding: "4px 8px", borderRadius: 6, border: "1px solid var(--border)", fontSize: 12 }}
+          >
+            {years.map((y) => (
+              <option key={y} value={y}>{y}</option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {total === 0 ? (
+        <EmptyChartState message="No records yet." />
+      ) : (
+        <>
+          <div style={{ height: 200, position: "relative" }}>
+            {/* Drawn first so the tooltip appears above it */}
+            <div
+              style={{
+                position: "absolute",
+                inset: 0,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                justifyContent: "center",
+                pointerEvents: "none",
+              }}
+            >
+              <div style={{ fontSize: 26, fontWeight: 700, color: "#0f172a" }}>{total}</div>
+              <div style={{ fontSize: 11, color: "#64748b" }}>records in {year}</div>
+            </div>
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={months.filter((m) => m.count > 0)}
+                  dataKey="count"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  innerRadius={65}
+                  outerRadius={90}
+                >
+                  {months.filter((m) => m.count > 0).map((m) => (
+                    <Cell key={m.name} fill={m.fill} style={{ outline: "none" }} />
+                  ))}
+                </Pie>
+                <Tooltip
+                  wrapperStyle={{ zIndex: 10 }}
+                  formatter={(count, month) => [`${count} records`, `${month} ${year}`]}
+                  itemStyle={{ color: "#000000" }}
+                  contentStyle={{ background: "white", border: "1px solid #e2e8f0", borderRadius: 12, fontSize: 12 }}
+                />
+              </PieChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 8, marginTop: 12 }}>
+            {months.map((m) => (
+              <div key={m.name} style={{ fontSize: 11, color: "#64748b", textAlign: "center", opacity: m.count ? 1 : 0.4 }}>
+                <span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: m.fill, marginRight: 4 }} />
+                {m.name}
+                <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a" }}>{m.count}</div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  );
+}
 
 function EmptyChartState({ message }) {
   return (
