@@ -1678,6 +1678,10 @@ function Footer() {
           >
             Developed and managed by Calyonix Infotech
           </a>
+          {" | "}
+          <a href="/privacy.html" style={{ color: "inherit" }}>
+            Privacy Policy
+          </a>
         </div>
       </div>
     </footer>

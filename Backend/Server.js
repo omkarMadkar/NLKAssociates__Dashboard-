@@ -15,6 +15,7 @@ const litigationRoutes = require("./routes/litigationRoutes");
 const dashboardRoutes = require("./routes/dashboardRoutes");
 const path = require('path');
 const fs = require('fs');
+const { serveFromDrive, startDriveWorker } = require('./services/driveStorage');
 
 // Connect Database
 connectDB();
@@ -34,6 +35,8 @@ if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir);
 
 // SERVE uploaded files statically:
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Not on disk any more? Fetch it from Google Drive.
+app.get('/uploads/:filename', serveFromDrive);
 
 // TEST ROUTE
 app.get("/", (req, res) => {
@@ -67,4 +70,5 @@ const PORT = process.env.PORT || 5000;
 // SERVER
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+  startDriveWorker();
 });

@@ -3,9 +3,12 @@
   "version": "1.0.0",
   "scripts": {
     "start": "node Server.js",
-    "dev": "nodemon Server.js"
+    "dev": "nodemon Server.js",
+    "drive:auth": "node scripts/driveAuth.js",
+    "drive:migrate": "node scripts/migrateToDrive.js"
   },
   "dependencies": {
+    "@googleapis/drive": "^28.0.0",
     "@signpdf/placeholder-pdf-lib": "^3.3.0",
     "@signpdf/signer-p12": "^3.3.0",
     "@signpdf/signpdf": "^3.3.0",
